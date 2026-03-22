@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Article Reader</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;1,8..60,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1410;
+    --paper: #f7f3ed;
+    --warm-mid: #8b7355;
+    --accent: #c0392b;
+    --soft-border: #d8cfc4;
+    --highlight-bg: #fef9f0;
+    --shadow: rgba(26,20,16,0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Source Serif 4', Georgia, serif;
+    background: var(--paper);
+    color: var(--ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  #header {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--soft-border);
+    background: var(--paper);
+    flex-shrink: 0;
+  }
+
+  #header h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  #header h1 span.dot {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  #article-title {
+    font-size: 11px;
+    color: var(--warm-mid);
+    margin-top: 4px;
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── API Key screen ── */
+  #api-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    gap: 16px;
+  }
+
+  #api-screen p {
+    font-size: 13px;
+    color: var(--warm-mid);
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  #api-screen a {
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  .input-row {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .input-row label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--warm-mid);
+  }
+
+  input[type="password"], input[type="text"], textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--soft-border);
+    border-radius: 4px;
+    background: white;
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, textarea:focus {
+    border-color: var(--warm-mid);
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 13px;
+    font-weight: 400;
+    transition: all 0.15s;
+    width: 100%;
+  }
+
+  .btn-primary {
+    background: var(--ink);
+    color: var(--paper);
+    letter-spacing: 0.04em;
+  }
+
+  .btn-primary:hover { background: #3d2e1e; }
+  .btn-primary:disabled { background: var(--soft-border); cursor: not-allowed; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--warm-mid);
+    border: 1px solid var(--soft-border);
+    font-size: 12px;
+  }
+  .btn-secondary:hover { border-color: var(--warm-mid); color: var(--ink); }
+
+  .btn-accent {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-accent:hover { background: #a93226; }
+  .btn-accent:disabled { background: var(--soft-border); cursor: not-allowed; }
+
+  /* ── Reader screen ── */
+  #reader-screen {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Progress bar */
+  #progress-bar-wrap {
+    height: 3px;
+    background: var(--soft-border);
+    flex-shrink: 0;
+  }
+  #progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+
+  /* Content area */
+  #content-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 16px;
+    scroll-behavior: smooth;
+  }
+
+  .chunk-card {
+    margin-bottom: 16px;
+    animation: fadeUp 0.35s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .chunk-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--warm-mid);
+    margin-bottom: 5px;
+  }
+
+  .chunk-source {
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: #3a2e22;
+    padding: 10px 12px;
+    background: white;
+    border-left: 3px solid var(--soft-border);
+    border-radius: 0 4px 4px 0;
+  }
+
+  .chunk-source.heading-style {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 15px;
+    font-weight: 600;
+    border-left-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .chunk-source.title-style {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 17px;
+    font-style: italic;
+    font-weight: 400;
+    border-left-color: var(--accent);
+    color: var(--ink);
+  }
+
+  .chunk-image {
+    width: 100%;
+    border-radius: 4px;
+    display: block;
+    margin-bottom: 4px;
+    max-height: 180px;
+    object-fit: cover;
+  }
+
+  .claude-narration {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink);
+    padding: 10px 12px;
+    background: var(--highlight-bg);
+    border: 1px solid #e8dfd0;
+    border-radius: 4px;
+    margin-top: 6px;
+  }
+
+  .claude-narration .narration-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 5px;
+  }
+
+  .question-card {
+    margin-bottom: 16px;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  .question-bubble {
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: white;
+    background: var(--warm-mid);
+    padding: 9px 12px;
+    border-radius: 4px 4px 4px 0;
+    margin-bottom: 6px;
+  }
+
+  .answer-bubble {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink);
+    background: white;
+    border: 1px solid var(--soft-border);
+    padding: 10px 12px;
+    border-radius: 0 4px 4px 4px;
+  }
+
+  /* Loading dots */
+  .loading-dots {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 10px 12px;
+  }
+  .loading-dots span {
+    width: 6px; height: 6px;
+    background: var(--warm-mid);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.7); opacity: 0.5; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* ── Bottom controls ── */
+  #controls {
+    flex-shrink: 0;
+    border-top: 1px solid var(--soft-border);
+    padding: 12px 14px;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #question-area {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #question-area textarea {
+    resize: none;
+    height: 64px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  #question-area .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  #question-area .btn-row .btn {
+    flex: 1;
+  }
+
+  #main-controls {
+    display: flex;
+    gap: 8px;
+  }
+
+  #main-controls .btn {
+    flex: 1;
+  }
+
+  #secondary-controls {
+    display: flex;
+    gap: 8px;
+  }
+
+  #secondary-controls .btn {
+    flex: 1;
+  }
+
+  #status-text {
+    font-size: 11px;
+    color: var(--warm-mid);
+    text-align: center;
+    font-style: italic;
+    min-height: 14px;
+  }
+
+  .hidden { display: none !important; }
+
+  #audio-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--soft-border);
+    background: white;
+    flex-shrink: 0;
+  }
+  #audio-controls label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--warm-mid);
+    white-space: nowrap;
+  }
+  #voice-select {
+    flex: 1;
+    padding: 5px 8px;
+    border: 1px solid var(--soft-border);
+    border-radius: 4px;
+    background: var(--paper);
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 12px;
+    color: var(--ink);
+    outline: none;
+  }
+  #speed-select {
+    padding: 5px 8px;
+    border: 1px solid var(--soft-border);
+    border-radius: 4px;
+    background: var(--paper);
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 12px;
+    color: var(--ink);
+    outline: none;
+    width: 68px;
+  }
+  #mute-btn {
+    background: none;
+    border: 1px solid var(--soft-border);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px 7px;
+    line-height: 1;
+    transition: all 0.15s;
+  }
+  #mute-btn:hover { border-color: var(--warm-mid); }
+  #mute-btn.muted { background: var(--soft-border); }
+
+  #mic-btn {
+    font-size: 15px;
+    transition: all 0.2s;
+  }
+  #mic-btn.listening {
+    background: #2ecc71 !important;
+    color: white !important;
+    border-color: #27ae60 !important;
+  }
+  #mic-btn.awake {
+    background: #c0392b !important;
+    color: white !important;
+    border-color: #c0392b !important;
+    animation: pulse 0.8s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(1.05); }
+  }
+  #mic-transcript {
+    font-size: 11px;
+    color: var(--warm-mid);
+    font-style: italic;
+    text-align: center;
+    min-height: 14px;
+    padding: 0 4px;
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1><span class="dot"></span> Article Reader</h1>
+  <div id="article-title">No article loaded</div>
+</div>
+
+<div id="audio-controls" class="hidden">
+  <label>Voice</label>
+  <select id="voice-select"></select>
+  <select id="speed-select">
+    <option value="0.8">0.8x</option>
+    <option value="0.9">0.9x</option>
+    <option value="1" selected>1x</option>
+    <option value="1.2">1.2x</option>
+    <option value="1.5">1.5x</option>
+  </select>
+  <button id="mute-btn" title="Mute/unmute">🔊</button>
+  <button id="stop-btn" title="Stop speaking">⏹</button>
+</div>
+
+<!-- API Key Setup Screen -->
+<div id="api-screen">
+  <p>Enter your Anthropic API key to get started. It's stored locally in your browser and never sent anywhere except Anthropic's API.</p>
+  <div class="input-row">
+    <label>Anthropic API Key</label>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." />
+  </div>
+  <button class="btn btn-primary" id="save-key-btn">Save & Continue</button>
+  <a href="https://console.anthropic.com/" target="_blank">Get an API key →</a>
+</div>
+
+<!-- Reader Screen -->
+<div id="reader-screen">
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+
+  <div id="content-area"></div>
+
+  <div id="controls">
+    <div id="mic-transcript"></div>
+    <div id="status-text"></div>
+
+    <div id="main-controls">
+      <button class="btn btn-primary" id="continue-btn" disabled>▶ Start Reading</button>
+      <button class="btn btn-secondary" id="pause-btn" disabled>⏸ Pause</button>
+    </div>
+    <div id="secondary-controls">
+      <button class="btn btn-secondary" id="ask-btn">Ask a question</button>
+      <button class="btn btn-secondary" id="mic-btn" title="Voice control">🎤</button>
+    </div>
+
+    <div id="question-area">
+      <textarea id="question-input" placeholder="What would you like to know?"></textarea>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="cancel-ask-btn">Cancel</button>
+        <button class="btn btn-accent" id="submit-ask-btn">Ask Claude</button>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary hidden" id="restart-btn">↩ Start Over</button>
+  </div>
+</div>
+
+<script src="sidepanel.js"></script>
+</body>
+</html>
